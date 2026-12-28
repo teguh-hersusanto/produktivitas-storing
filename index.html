@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Produktivitas Storing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<div id="pintu">
+  <div class="pintu-gambar">
+    <img src="gudang.svg" alt="" width="600" height="450">
+    <h2>Pantau hasil tim storing setiap hari</h2>
+    <p>Capaian, kehadiran, dan tren per area dalam satu halaman.</p>
+  </div>
+  <div id="gerbang"></div>
+</div>
+<nav class="samping" aria-label="Menu utama">
+  <i class="penanda" id="penandaMenu"></i><i class="penanda" id="penandaArea"></i>
+  <div class="merek"><span class="logo">SP</span><div><b>Produktivitas</b><small>Storing AHI Sidoarjo</small></div></div>
+  <div id="menu">
+    <button value="ringkasan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Ringkasan</button>
+    <button value="orang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>Per orang</button>
+    <button value="kehadiran"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4m-7 8 2 2 4-4"/></svg>Kehadiran</button>
+  </div>
+  <h2>Area</h2>
+  <div id="area"></div>
+  <div id="menuAkun">
+    <button value="buat" id="tombolBuat">Buat akun</button>
+    <button value="sandi">Ganti password</button>
+    <button value="keluar">Keluar</button>
+  </div>
+</nav>
+
+<main>
+  <header class="atas">
+    <span class="avatar" id="avatar"></span>
+    <div class="judul"><small id="keterangan"></small><h1 id="judul"></h1></div>
+    <label class="kaca cari">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+      <input id="cari" type="search" placeholder="Cari nama atau NIK" aria-label="Cari nama atau NIK">
+    </label>
+    <label class="kaca periode"><span>Periode</span><select id="periode"></select></label>
+  </header>
+  <div id="isi"></div>
+  <p class="info"><span id="status"></span></p>
+</main>
+
+<dialog id="detail" aria-labelledby="detailNama"></dialog>
+<dialog id="akun" aria-labelledby="akunJudul"></dialog>
+
+<script src="pengaturan.js"></script>
+<script src="data-contoh.js"></script>
+<script src="app.js"></script>
+<script src="masuk.js"></script>
+</body>
+</html>
