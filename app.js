@@ -8,7 +8,9 @@ const SATUAN = { Picking: 'Case ID', Putaway: 'LPN', Replenish: 'SKU', Pressing:
 let DATA;  // diisi pakaiData, dari Apps Script atau data contoh
 let orang; // NIK ke data orangnya
 let halaman = 'ringkasan';
-let area = 0;  // 0 = semua area
+const HAL_ORANG = ['orang', 'kehadiran'], HAL_CASE = ['berulang', 'detail'];
+// Semua pilihan saringan. Daftar kosong = Semua. Tanggal berlaku di semua halaman, sisanya hanya di Managemen Case ID.
+const saring = { area: [], dari: '', sampai: '', alasan: [], batch: [], status: [], proses: [], penuh: false, buka: '' };
 let shift = 0; // 0 = semua shift, hanya dipakai untuk periode satu hari
 let urut = 'rendah';
 let titik = [];      // titik grafik tren yang sedang tampil
@@ -16,6 +18,78 @@ let titik = [];      // titik grafik tren yang sedang tampil
 function tanggalTeks(tgl, denganTahun) {
   const [t, b, h] = tgl.split('-');
   return Number(h) + ' ' + BULAN[b - 1] + (denganTahun ? ' ' + t : '');
+}
+
+// ---------- Area dan rentang tanggal ----------
+
+function areaCocok(a) {
+  return !saring.area.length || saring.area.includes(String(a));
+}
+
+function areaTampil() {
+  return [1, 2, 3].filter(areaCocok);
+}
+
+function teksArea() {
+  return saring.area.length ? 'Area ' + [...saring.area].sort().join(' + ') : 'Semua area';
+}
+
+/** Area awal: semua, atau areanya sendiri untuk anggota. */
+function areaAwal() {
+  return DATA.pengguna.area ? [String(DATA.pengguna.area)] : [];
+}
+
+function hariDalamBulan(bulan) {
+  const n = new Date(bulan.slice(0, 4), bulan.slice(5), 0).getDate();
+  return Array.from({ length: n }, (_, i) => bulan + '-' + String(i + 1).padStart(2, '0'));
+}
+
+function namaBulan(bulan) {
+  return BULAN[bulan.slice(5) - 1] + ' ' + bulan.slice(0, 4);
+}
+
+function pilihBulan(bulan) {
+  const hari = hariDalamBulan(bulan);
+  saring.dari = hari[0];
+  saring.sampai = hari.at(-1);
+}
+
+/** Mengubah satu ujung rentang. Kalau jadi terbalik, ujung satunya ikut disamakan. */
+function ubahTanggal(ujung, tgl) {
+  saring[ujung] = tgl;
+  if (saring.dari > saring.sampai) saring.dari = saring.sampai = tgl;
+}
+
+/** Nama bulannya kalau rentang tepat satu bulan penuh, kalau tidak null. */
+function bulanPenuh() {
+  const hari = hariDalamBulan(saring.dari.slice(0, 7));
+  return saring.dari === hari[0] && saring.sampai === hari.at(-1) ? saring.dari.slice(0, 7) : null;
+}
+
+function teksRentang(dari, sampai) {
+  if (dari === sampai) return tanggalTeks(dari, true);
+  const awal = dari.slice(0, 7) === sampai.slice(0, 7) ? Number(dari.slice(8)) : tanggalTeks(dari, dari.slice(0, 4) !== sampai.slice(0, 4));
+  return awal + ' sampai ' + tanggalTeks(sampai, true);
+}
+
+function teksPeriode() {
+  return bulanPenuh() ? namaBulan(bulanPenuh()) : teksRentang(saring.dari, saring.sampai);
+}
+
+function dalamPeriode(x) {
+  return x.tgl >= saring.dari && x.tgl <= saring.sampai;
+}
+
+/** Tanggal untuk tren, riwayat, dan tabel persentase: sesuai periode, atau sebulan penuh kalau periodenya cuma satu hari. */
+function hariTren() {
+  if (saring.dari === saring.sampai) return hariDalamBulan(saring.dari.slice(0, 7));
+  const hari = [];
+  for (let t = new Date(saring.dari); t <= new Date(saring.sampai); t.setUTCDate(t.getUTCDate() + 1)) hari.push(t.toISOString().slice(0, 10));
+  return hari;
+}
+
+function teksTren() {
+  return saring.dari === saring.sampai ? namaBulan(saring.dari.slice(0, 7)) : teksPeriode();
 }
 
 /** Skor rata-rata, ditimbang jam yang dinilai. Hasilnya null kalau tidak ada yang dinilai. */
@@ -61,10 +135,8 @@ function tanpaTarget(j) {
   return j.luar === j.hasil ? 'di luar plot' : 'tanpa target';
 }
 
-/** Data sesuai periode: "2026-12-26" untuk satu hari, "2026-12" untuk satu bulan. */
 function dataPeriode() {
-  const p = $('periode').value;
-  return { harian: DATA.harian.filter(h => h.tgl.startsWith(p)), aktivitas: DATA.aktivitas.filter(a => a.tgl.startsWith(p)) };
+  return { harian: DATA.harian.filter(dalamPeriode), aktivitas: DATA.aktivitas.filter(dalamPeriode) };
 }
 
 /** Satu baris per orang untuk periode dan area yang dipilih. */
@@ -103,30 +175,31 @@ function pindah() {
 }
 
 /** Kotak putih di belakang menu yang sedang aktif. Bergeser ke tombol yang baru dipilih. */
-function geserPenanda(penanda, tombol) {
-  penanda.style.cssText = `width:${tombol.offsetWidth}px;height:${tombol.offsetHeight}px;transform:translate(${tombol.offsetLeft}px,${tombol.offsetTop}px)`;
-}
-
 function pasangPenanda() {
-  geserPenanda($('penandaMenu'), document.querySelector('#menu [aria-current]'));
-  geserPenanda($('penandaArea'), document.querySelector('#area [aria-pressed=true]'));
+  const tombol = document.querySelector('#menu [aria-current]');
+  $('penandaMenu').style.cssText = `width:${tombol.offsetWidth}px;height:${tombol.offsetHeight}px;transform:translate(${tombol.offsetLeft}px,${tombol.offsetTop}px)`;
 }
 
 function tampilkan() {
   const semua = dataPeriode();
-  const harian = semua.harian.filter(h => !area || h.area === area);
+  const harian = semua.harian.filter(h => areaCocok(h.area));
   const nikArea = new Set(harian.map(h => h.nik));
   const aktivitas = semua.aktivitas.filter(a => nikArea.has(a.nik));
-  const satuHari = $('periode').value.length === 10;
+  const satuHari = saring.dari === saring.sampai;
 
   document.querySelectorAll('#menu button').forEach(b => b.value === halaman ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('area').innerHTML = (DATA.pengguna.area ? [area] : [0, 1, 2, 3]).map(a =>
-    `<button value="${a}" aria-pressed="${a === area}">${a ? 'Area ' + a : 'Semua area'}${nilai(capaian(semua.harian.filter(h => !a || h.area === a)))}</button>`).join('');
+  $('periode').hidden = HAL_CASE.includes(halaman); // di sana tanggal dipilih lewat saringan
+  $('dari').value = saring.dari;
+  $('sampai').value = saring.sampai;
+  $('cari').placeholder = HAL_CASE.includes(halaman) ? 'Cari SKU atau Case ID' : 'Cari nama atau NIK';
 
   const [judul, keterangan, isi] = {
     ringkasan: [DATA.pengguna.nama, 'Selamat datang', isiRingkasan],
+    berulang: ['Balikan berulang', 'Managemen Case ID, ' + namaBulan(bulanDipilih()), isiBerulang],
+    detail: ['Detail balikan', 'Managemen Case ID, ' + teksPeriode(), isiDetail],
+    persentase: ['Persentase picking', 'Pergerakan per lorong, ' + teksTren(), isiPersentase],
     orang: ['Per orang', 'Klik satu baris untuk melihat rincian dan riwayat', isiOrang],
-    kehadiran: ['Kehadiran', satuHari ? 'Status kehadiran hari itu' : 'Jumlah hari per orang dalam sebulan', isiKehadiran]
+    kehadiran: ['Kehadiran', satuHari ? 'Status kehadiran hari itu' : 'Jumlah hari per orang, ' + teksPeriode(), isiKehadiran]
   }[halaman];
   pasangPenanda();
   $('judul').textContent = judul;
@@ -134,26 +207,25 @@ function tampilkan() {
   $('isi').innerHTML = isi(harian, aktivitas, satuHari);
 }
 
-/** Capaian per tanggal dalam satu bulan ("2026-12"). Tanggal tanpa nilai dilewati. */
-function trenBulan(bulan) {
-  const hari = [...new Set(DATA.harian.filter(h => h.tgl.startsWith(bulan)).map(h => h.tgl))].sort();
-  return hari.map(tgl => {
+/** Capaian per tanggal. Tanggal tanpa nilai dilewati. */
+function trenHarian() {
+  return hariTren().map(tgl => {
     const h = DATA.harian.filter(x => x.tgl === tgl);
-    return { tgl, tim: capaian(h.filter(x => !area || x.area === area)), semua: capaian(h) };
+    return { tgl, tim: capaian(h.filter(x => areaCocok(x.area))), semua: capaian(h) };
   }).filter(x => x.tim !== null);
 }
 
-/** Garis semua area hanya untuk yang boleh melihat semua area dan sedang memilih satu area. */
+/** Garis semua area hanya untuk yang boleh melihat semua area dan sedang memilih area tertentu. */
 function dibandingkan() {
-  return area && !DATA.pengguna.area;
+  return saring.area.length && !DATA.pengguna.area;
 }
 
-/** Capaian periode sebelumnya: hari sebelumnya yang ada datanya, atau bulan sebelumnya. */
+/** Capaian periode sebelumnya: hari sebelumnya yang ada datanya, atau bulan sebelumnya. Rentang lain tidak dibandingkan. */
 function sebelumnya(satuHari) {
-  const p = $('periode').value;
+  const p = satuHari ? saring.dari : bulanPenuh();
   const semua = [...new Set(DATA.harian.map(h => satuHari ? h.tgl : h.tgl.slice(0, 7)))].sort();
   const lalu = semua[semua.indexOf(p) - 1];
-  return lalu && { nama: satuHari ? tanggalTeks(lalu) : BULAN[lalu.slice(5) - 1], skor: capaian(DATA.harian.filter(h => h.tgl.startsWith(lalu) && (!area || h.area === area))) };
+  return lalu && { nama: satuHari ? tanggalTeks(lalu) : BULAN[lalu.slice(5) - 1], skor: capaian(DATA.harian.filter(h => h.tgl.startsWith(lalu) && areaCocok(h.area))) };
 }
 
 function isiRingkasan(harian, aktivitas, satuHari) {
@@ -164,11 +236,8 @@ function isiRingkasan(harian, aktivitas, satuHari) {
   const dinilai = daftarOrang(harian, aktivitas).filter(o => o.skor !== null);
   const capai = dinilai.filter(o => Math.round(o.skor * 100) >= 100).length;
   const hadir = hitungHadir(harian);
-  titik = trenBulan($('periode').value.slice(0, 7));
+  titik = trenHarian();
 
-  const periode = dataPeriode().harian; // ketiga area selalu tampil sebagai pembanding
-  const perArea = [1, 2, 3].map(a => [a, capaian(periode.filter(h => h.area === a)), periode.filter(h => h.area === a && h.kehadiran === 'Hadir').length]).filter(x => x[1] !== null)
-    .map(([a, s, n]) => `<li class="${kelas(s)}"><div><b>Area ${a}</b><small>${angka(n)} ${satuHari ? 'orang hadir' : 'kehadiran'}</small></div>${nilai(s)}</li>`).join('');
   const job = perJobdesk(aktivitas);
   const kartuJob = Object.keys(SATUAN).map(nama => {
     const j = job.find(x => x.nama === nama) || { hasil: 0, target: 0, persen: null };
@@ -178,14 +247,17 @@ function isiRingkasan(harian, aktivitas, satuHari) {
   }).join('');
   const lima = (judul, cara) => `<section class="kaca kartu lima"><h3>${ikon(cara)}${judul}</h3>${dinilai.length ? `<table><tbody>${urutkan(dinilai, cara).slice(0, 5).map(barisLima).join('')}</tbody></table>` : '<p class="hampa">Belum ada orang yang dinilai.</p>'}</section>`;
 
-  return `<h2 class="bagian">Hasil ${$('periode').selectedOptions[0].textContent}</h2>
+  return `${isiFulfillment()}
+    <h2 class="bagian">Produktivitas ${teksPeriode()}</h2>
     <div class="kisi hasil">
-      <section class="kartu-utama"><h3>Capaian ${area ? 'area ' + area : 'tim'}</h3>${pengukur(skor)}
+      <section class="kartu-utama"><h3>Capaian ${saring.area.length ? teksArea().toLowerCase() : 'tim'}</h3>${pengukur(skor)}
         <p>${beda === null ? 'dari target' : `<b>${beda > 0 ? '+' : ''}${beda} poin</b> dari ${lalu.nama}`}</p>
         <p><b>${capai} dari ${dinilai.length} orang</b><br>mencapai target</p><small>Garis kuning = target 100%</small></section>
       <div class="kisi empat-job">${kartuJob}</div>
-      <section class="kaca kartu"><h3>${ikon('area')}Capaian area</h3><ul class="area-daftar">${perArea}</ul></section>
+      <section class="kaca kartu"><h3>${ikon('area')}Absensi area</h3>${absensiArea(satuHari)}</section>
     </div>
+    <h2 class="bagian">Persentase picking</h2>
+    ${kartuPersen()}
     <h2 class="bagian">Tren dan kehadiran</h2>
     <div class="kisi duatiga">
       <section class="kaca kartu"><div class="kartu-atas"><div><h3>${ikon('tren')}Tren capaian</h3>${keteranganTren()}</div>
@@ -196,12 +268,27 @@ function isiRingkasan(harian, aktivitas, satuHari) {
     <div class="kisi dua">${lima('Capaian terendah', 'rendah')}${lima('Capaian tertinggi', 'tinggi')}</div>`;
 }
 
+/** Hadir, sakit, dan izin per area. Anggota tim hanya menerima jumlah tidak hadir, karena alasannya tidak dikirim server. */
+function absensiArea(satuHari) {
+  const periode = dataPeriode().harian.filter(h => areaCocok(h.area));
+  if (!periode.length) return '<p class="hampa">Belum ada data.</p>';
+  const kolom = DATA.pengguna.area ? [['Hadir', h => h.kehadiran === 'Hadir'], ['Tidak hadir', h => h.kehadiran === 'Tidak hadir']]
+    : [['Hadir', h => h.kehadiran === 'Hadir'], ['Sakit', h => h.alasan === 'Sakit'], ['Izin', h => h.alasan === 'Izin']];
+  const baris = (nama, h) => `<tr><td>${nama}</td>${kolom.map(([, cocok]) => `<td class="angka">${angka(h.filter(cocok).length)}</td>`).join('')}</tr>`;
+  const tanpa = periode.filter(h => h.alasan === 'Tanpa keterangan').length;
+  return `<table class="padat"><thead><tr><th></th>${kolom.map(([k]) => `<th class="angka">${k}</th>`).join('')}</tr></thead>
+    <tbody>${areaTampil().map(a => baris('Area ' + a, periode.filter(h => h.area === a))).join('')}${areaTampil().length > 1 ? baris('<b>Total</b>', periode) : ''}</tbody></table>
+    <p class="ket-batang">${satuHari ? 'Jumlah orang.' : 'Jumlah hari kerja semua orang.'}${tanpa ? ` Tanpa keterangan: ${angka(tanpa)}.` : ''}</p>`;
+}
+
 const IKON = {
   Picking: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
   Putaway: 'M12 3v10m-4-4 4 4 4-4M4 15v5h16v-5',
   Replenish: 'M5 12a7 7 0 0 1 12-5l2 2m0-5v5h-5M19 12a7 7 0 0 1-12 5l-2-2m0 5v-5h5',
   Pressing: 'M4 4h16M4 20h16M12 7v3m-2-1 2 2 2-2M12 17v-3m-2 1 2-2 2 2',
   area: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  lv1: 'M4 4v16M20 4v16M4 9h16M4 18h16M9 18v-5h6v5',
+  lv12: 'M4 4v16M20 4v16M4 11h16M4 18h16M9 18v-4h6v4M9 11V7h6v4',
   tren: 'M4 17l5-6 4 3 7-8M15 6h5v5',
   hadir: 'M8 12l3 3 5-6M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
   rendah: 'M12 5v14m-5-5 5 5 5-5',
@@ -258,17 +345,14 @@ function donat(jumlahStatus) {
 }
 
 function keteranganTren() {
-  const bulan = $('periode').value.slice(0, 7);
-  const nama = BULAN[bulan.slice(5) - 1] + ' ' + bulan.slice(0, 4);
-  if (DATA.pengguna.area) return `<small>Area ${area}, ${nama}</small>`;
-  return area ? `<small class="legenda"><i class="g1"></i>Area ${area} <i class="g2"></i>Semua area, ${nama}</small>` : `<small>Semua area, ${nama}</small>`;
+  return dibandingkan() ? `<small class="legenda"><i class="g1"></i>${teksArea()} <i class="g2"></i>Semua area, ${teksTren()}</small>` : `<small>${teksArea()}, ${teksTren()}</small>`;
 }
 
 const G = { l: 640, t: 230, kiri: 44, kanan: 12, atas: 12, bawah: 28 }; // ukuran grafik
 let sumbu = null;
 
 function grafikTren() {
-  if (!titik.length) return '<p class="hampa">Belum ada capaian di bulan ini.</p>';
+  if (!titik.length) return '<p class="hampa">Belum ada capaian di periode ini.</p>';
   const semuaNilai = titik.flatMap(x => dibandingkan() ? [x.tim, x.semua] : [x.tim]).map(s => s * 100);
   const min = Math.floor(Math.min(...semuaNilai, 90) / 10) * 10, maks = Math.ceil(Math.max(...semuaNilai, 110) / 10) * 10;
   const x = i => titik.length === 1 ? (G.kiri + G.l - G.kanan) / 2 : G.kiri + i * (G.l - G.kiri - G.kanan) / (titik.length - 1);
@@ -368,16 +452,16 @@ function bukaDetail(nik) {
   const harian = p.harian.filter(h => h.nik === nik);
   const job = perJobdesk(p.aktivitas.filter(a => a.nik === nik));
   const luar = job.filter(j => j.luar).map(j => j.nama.toLowerCase() + ' ' + angka(j.luar));
-  const bulan = $('periode').value.slice(0, 7);
-  const riwayat = DATA.harian.filter(h => h.nik === nik && h.tgl.startsWith(bulan)).reverse();
+  const hari = hariTren();
+  const riwayat = DATA.harian.filter(h => h.nik === nik && hari.includes(h.tgl)).reverse();
 
   $('detail').innerHTML = `
     <div class="detail-kepala"><div><h2 id="detailNama">${aman(o.nama)}</h2><small>${o.nik}, area ${o.area}, ${aman(o.jobdesk)}</small></div><button id="tutup" class="tutup">Tutup</button></div>
-    <h3>${aman($('periode').selectedOptions[0].textContent)}</h3>
+    <h3>${teksPeriode()}</h3>
     <div class="baris-atas"><span>Capaian</span>${nilai(capaian(harian))}</div>
     ${job.map(barisJobdesk).join('')}
     ${luar.length ? `<p class="catatan">Termasuk hasil di luar plot: ${luar.join(', ')}. Hasil ini ikut menaikkan capaian.</p>` : ''}
-    <h3>Riwayat ${BULAN[bulan.slice(5) - 1]} ${bulan.slice(0, 4)}</h3>
+    <h3>Riwayat ${teksTren()}</h3>
     <table class="hari">${riwayat.map(h => `<tr><td>${tanggalTeks(h.tgl)}</td>
       <td>${h.kehadiran === 'Hadir' ? DATA.aktivitas.filter(a => a.nik === nik && a.tgl === h.tgl).map(a => aman(a.jobdesk) + (a.hasil === null ? '' : ' ' + angka(a.hasil))).join(', ') : ''}</td>
       <td>${h.kehadiran === 'Hadir' ? nilai(h.skor) : `<span class="kosong">${aman(h.alasan || h.kehadiran)}</span>`}</td></tr>`).join('')}</table>`;
@@ -386,11 +470,11 @@ function bukaDetail(nik) {
   $('detail').scrollTop = 0;
 }
 
-/** Memasang data baru, lalu menampilkan hari terakhir. Anggota langsung ke areanya sendiri. */
+/** Memasang data baru, lalu menampilkan bulan berjalan. Anggota langsung ke areanya sendiri. */
 function pakaiData(data) {
   DATA = data;
   orang = new Map(DATA.mpp.map(o => [o.nik, o]));
-  area = DATA.pengguna.area || 0;
+  saring.area = areaAwal();
   $('avatar').textContent = inisial(DATA.pengguna.nama);
   $('menuAkun').hidden = DATA.pengguna.peran === 'contoh';
   $('tombolBuat').hidden = DATA.pengguna.peran !== 'admin';
@@ -398,28 +482,38 @@ function pakaiData(data) {
 }
 
 function mulai() {
-  const tanggal = [...new Set(DATA.harian.map(h => h.tgl))].sort().reverse();
-  const bulan = [...new Set(tanggal.map(t => t.slice(0, 7)))];
-  $('periode').innerHTML =
-    '<optgroup label="Per bulan">' + bulan.map(b => `<option value="${b}">${BULAN[b.slice(5) - 1]} ${b.slice(0, 4)}</option>`).join('') + '</optgroup>' +
-    '<optgroup label="Per hari">' + tanggal.map(t => `<option value="${t}">${tanggalTeks(t, true)}</option>`).join('') + '</optgroup>';
-  $('periode').value = tanggal[0];
+  const tanggal = [...new Set([...DATA.harian, ...DATA.persen, ...DATA.release].map(h => h.tgl))].sort();
+  const bulanIni = tanggal.at(-1).slice(0, 7); // bulan terakhir yang ada datanya
+  pilihBulan(bulanIni);
+  ['dari', 'sampai'].forEach(ujung => {
+    $(ujung).min = tanggal[0].slice(0, 7) + '-01';
+    $(ujung).max = saring.sampai;
+    $(ujung).onchange = e => { if (e.target.validity.valid) { ubahTanggal(ujung, e.target.value); pindah(); } }; // tidak valid = belum selesai diketik
+    $(ujung).onblur = e => e.target.value = saring[ujung];
+  });
+  $('bulanIni').onclick = () => { pilihBulan(bulanIni); pindah(); };
   $('status').textContent = `Disimpan ${DATA.disimpan}. ${DATA.status}.` + (DATA.pengguna.peran === 'contoh' ? ' Nama dan angka di halaman ini karangan.' : '');
 
-  $('periode').onchange = pindah;
-  $('menu').onclick = e => { const b = e.target.closest('button'); if (b) { halaman = b.value; pindah(); scrollTo(0, 0); } };
-  $('area').onclick = e => { const b = e.target.closest('button'); if (b) { area = Number(b.value); pindah(); } };
-  $('cari').oninput = () => { if (halaman === 'ringkasan') halaman = 'orang'; tampilkan(); };
-  $('isi').onchange = e => { if (e.target.id === 'urut') { urut = e.target.value; pindah(); } };
+  $('menu').onclick = e => { const b = e.target.closest('button'); if (b) { halaman = b.value; $('cari').value = ''; kosongkanSaringan(); pindah(); scrollTo(0, 0); } };
+  $('cari').oninput = () => { if (![...HAL_ORANG, ...HAL_CASE].includes(halaman)) halaman = 'orang'; tampilkan(); };
+  $('isi').onchange = e => {
+    if (e.target.id === 'urut') { urut = e.target.value; pindah(); }
+    if (e.target.dataset.saring) ubahSaringan(e.target);
+  };
   $('isi').onclick = e => {
     const tab = e.target.closest('[data-shift]'), baris = e.target.closest('[data-nik]');
+    const kelompok = e.target.closest('[data-kelompok]');
+    if (kelompok) bukaKelompok(kelompok.dataset.kelompok);
+    if (e.target.closest('[data-ulang]')) { $('cari').value = ''; kosongkanSaringan(); pilihBulan(bulanIni); tampilkan(); }
+    if (e.target.closest('[data-penuh]')) { saring.penuh = true; tampilkan(); }
     if (e.target.closest('[data-semua]')) { halaman = 'orang'; pindah(); scrollTo(0, 0); }
-    if (e.target.closest('#tren')) { $('periode').value = titik[titikTerdekat(e)].tgl; pindah(); }
+    if (e.target.closest('#tren')) { saring.dari = saring.sampai = titik[titikTerdekat(e)].tgl; pindah(); }
     if (tab) { shift = Number(tab.dataset.shift); pindah(); }
     if (baris) bukaDetail(Number(baris.dataset.nik));
   };
   $('isi').onmousemove = e => { if ($('tren')) tunjukTitik(e.target.closest('#tren') ? titikTerdekat(e) : -1); };
   $('detail').onclick = e => { if (e.target === $('detail')) $('detail').close(); };
   onresize = pasangPenanda;
+  document.onclick = document.onkeydown = tutupPilihan;
   pindah();
 }

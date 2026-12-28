@@ -1,4 +1,4 @@
-// Data karangan. Susunannya sama dengan tab MPP, Harian, dan Aktivitas di database,
+// Data karangan. Susunannya sama dengan tab MPP, Harian, Aktivitas, dan Persentase Picking di database, ditambah data Managemen Case ID,
 // dan bentuknya sama dengan yang dikirim Apps Script. Dipakai selama ALAMAT_API masih kosong.
 const CONTOH = (() => {
   let benih = 7;
@@ -23,7 +23,7 @@ const CONTOH = (() => {
     const r = acak();
     const kehadiran = (h + i) % 7 === 0 ? 'Libur' : r < 0.02 ? 'Cuti' : r < 0.04 ? 'Tidak hadir' : 'Hadir';
     const dinilai = kehadiran === 'Hadir' && o.jobdesk !== 'Coordinator';
-    const baris = { tgl, nik: o.nik, area: o.area, shift, kehadiran, jam: dinilai ? 7 : 0, skor: null };
+    const baris = { tgl, nik: o.nik, area: o.area, shift, kehadiran, ...(kehadiran === 'Tidak hadir' && { alasan: (h + i) % 3 ? 'Sakit' : 'Izin' }), jam: dinilai ? 7 : 0, skor: null };
     harian.push(baris);
     if (kehadiran !== 'Hadir') return;
     if (!dinilai) { aktivitas.push({ tgl, nik: o.nik, jobdesk: 'Coordinator', jam: 7, target: null, hasil: null }); return; }
@@ -39,6 +39,27 @@ const CONTOH = (() => {
     baris.skor = nilai / 7;
   }));
 
+  // Case ID per lorong: jumlah sehari, bagian level 1, bagian level 1 + 2
+  const lorong = [[13, 1, 1260, 0.7, 0.87], [14, 1, 1850, 0.66, 0.91], [15, 1, 1400, 0.62, 0.8], [16, 1, 790, 0.7, 0.83], [17, 1, 200, 0.85, 0.9], [9, 2, 560, 0.81, 0.94], [10, 2, 450, 0.95, 0.99],
+    [11, 2, 280, 0.78, 0.93], [12, 2, 970, 0.88, 0.98], [6, 3, 80, 0.97, 0.99], [7, 3, 480, 0.68, 0.78], [8, 3, 110, 0.7, 0.96]];
+  const persen = tanggal.flatMap(tgl => lorong.map(([nomor, a, n, satu, dua]) => {
+    const total = Math.round(n * (0.85 + acak() * 0.3)), geser = (acak() - 0.5) * 0.12;
+    return { tgl, lorong: nomor, area: a, total, lv1: Math.round(total * Math.min(satu + geser, 1)), lv12: Math.round(total * Math.min(dua + geser / 3, 1)) };
+  }));
+  const petugas = [...lorong, [3, 3], [4, 3], [5, 3]].map(([nomor, a], i) => ({ lorong: nomor, area: a, spv: depan[a + 8], pic: depan[i % 8] }));
+
+  // Managemen Case ID
+  const release = tanggal.flatMap(tgl => [1, 2, 3].map(a => ({ tgl, area: a, total: Math.round(3000 + acak() * 2000) })));
+  const barang = ['Kotak simpan', 'Rak dinding', 'Lampu meja', 'Karpet pintu', 'Gantungan baju', 'Botol minum', 'Keranjang buah', 'Sikat lantai', 'Bantal leher', 'Jam dinding'];
+  const artikel = barang.flatMap((nama, i) => ['kecil', 'sedang', 'besar', 'putih', 'hitam', 'biru'].map((jenis, j) => ({ sku: 90000000 + i * 100 + j, nama: nama + ' ' + jenis })));
+  const alasan = ['Barang tidak ada di lokasi', 'Barang tidak ada di lokasi', 'Barang tidak ada di lokasi', 'Rusak', 'Break', 'Kurang Part'];
+  const balikan = tanggal.flatMap((tgl, h) => Array.from({ length: 8 + Math.floor(acak() * 24) }, (_, i) => {
+    const b = artikel[Math.floor(acak() ** 2 * artikel.length)], n = b.sku % 7, lama = tanggal.length - h, r = acak();
+    const status = r * 30 > lama ? 'On proses' : n % 2 ? 'Sudah adjustment' : 'Done';
+    return { tgl, order: 7000000 + h * 100 + i, caseId: 25000000 + h * 100 + i, sku: b.sku, nama: b.nama, qty: 1 + Math.floor(acak() * 12), lokasi: String(3 + n * 2).padStart(2, '0') + '.0' + (10 + i) + '.1A',
+      area: n % 3 + 1, alasan: alasan[(b.sku + (r > 0.9 ? 1 : 0)) % 6], batch: 1 + i % 4, ket: status === 'On proses' ? 'proses pencarian' : 'ketemu di lokasi lain', tenggat: status === 'On proses' ? tgl : '', status, tglSelesai: status === 'Sudah adjustment' ? tgl : '' };
+  }));
+
   mpp.forEach(o => delete o.kemampuan);
-  return { mpp, harian, aktivitas, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
+  return { mpp, harian, aktivitas, persen, petugas, release, balikan, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
 })();
