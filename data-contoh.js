@@ -60,6 +60,12 @@ const CONTOH = (() => {
       area: n % 3 + 1, alasan: alasan[(b.sku + (r > 0.9 ? 1 : 0)) % 6], batch: 1 + i % 4, ket: status === 'On proses' ? 'proses pencarian' : 'ketemu di lokasi lain', tenggat: status === 'On proses' ? tgl : '', status, tglSelesai: status === 'Sudah adjustment' ? tgl : '' };
   }));
 
+  // Heatmap: 15 lorong, tiap rak punya level 1 sampai 8, kotak A dan B
+  const heatmap = [];
+  for (let l = 3; l <= 17; l++) for (let r = l < 8 ? 60 : 1; r <= (l > 15 ? 58 : 108); r++) {
+    heatmap.push({ lorong: l, rak: r, isi: Array.from({ length: 16 }, (_, i) => acak() > l / 22 ? 0 : i < 2 ? 1 + Math.floor(acak() ** 3 * 8) : acak() < 0.05 ? 2 : 1) });
+  }
+
   mpp.forEach(o => delete o.kemampuan);
-  return { mpp, harian, aktivitas, persen, petugas, release, balikan, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
+  return { mpp, harian, aktivitas, persen, petugas, release, balikan, heatmap, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
 })();

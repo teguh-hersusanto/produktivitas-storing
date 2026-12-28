@@ -84,7 +84,7 @@ function centang(kunci, isi) {
 }
 
 function kosongkanSaringan() {
-  Object.assign(saring, { area: areaAwal(), alasan: [], batch: [], status: [], proses: [], penuh: false });
+  Object.assign(saring, { area: areaAwal(), alasan: [], batch: [], status: [], proses: [], lorong: lorongAwal(), penuh: false });
 }
 
 function ubahSaringan(input) {

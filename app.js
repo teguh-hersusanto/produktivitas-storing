@@ -9,8 +9,8 @@ let DATA;  // diisi pakaiData, dari Apps Script atau data contoh
 let orang; // NIK ke data orangnya
 let halaman = 'ringkasan';
 const HAL_ORANG = ['orang', 'kehadiran'], HAL_CASE = ['berulang', 'detail'];
-// Semua pilihan saringan. Daftar kosong = Semua. Tanggal berlaku di semua halaman, sisanya hanya di Managemen Case ID.
-const saring = { area: [], dari: '', sampai: '', alasan: [], batch: [], status: [], proses: [], penuh: false, buka: '' };
+// Semua pilihan saringan. Daftar kosong = Semua. Tanggal berlaku di semua halaman, sisanya hanya di halaman yang punya saringannya.
+const saring = { area: [], dari: '', sampai: '', alasan: [], batch: [], status: [], proses: [], lorong: [], penuh: false, buka: '' };
 let shift = 0; // 0 = semua shift, hanya dipakai untuk periode satu hari
 let urut = 'rendah';
 let titik = [];      // titik grafik tren yang sedang tampil
@@ -188,7 +188,7 @@ function tampilkan() {
   const satuHari = saring.dari === saring.sampai;
 
   document.querySelectorAll('#menu button').forEach(b => b.value === halaman ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('periode').hidden = HAL_CASE.includes(halaman); // di sana tanggal dipilih lewat saringan
+  $('periode').hidden = HAL_CASE.includes(halaman) || halaman === 'heatmap'; // Case ID memilih tanggal lewat saringan, heatmap selalu keadaan terakhir
   $('dari').value = saring.dari;
   $('sampai').value = saring.sampai;
   $('cari').placeholder = HAL_CASE.includes(halaman) ? 'Cari SKU atau Case ID' : 'Cari nama atau NIK';
@@ -199,6 +199,8 @@ function tampilkan() {
     detail: ['Detail balikan', 'Managemen Case ID, ' + teksPeriode(), isiDetail],
     persentase: ['Persentase picking', 'Pergerakan per lorong, ' + teksTren(), isiPersentase],
     orang: ['Per orang', 'Klik satu baris untuk melihat rincian dan riwayat', isiOrang],
+    heatmap: ['Heatmap lokasi', 'Jumlah article per lokasi di gudang baru', isiHeatmap],
+    [halaman in HAL_PRODUK ? halaman : 'produk']: [HAL_PRODUK[halaman], 'Per area dan per orang, ' + teksPeriode(), isiProduk],
     kehadiran: ['Kehadiran', satuHari ? 'Status kehadiran hari itu' : 'Jumlah hari per orang, ' + teksPeriode(), isiKehadiran]
   }[halaman];
   pasangPenanda();
@@ -495,14 +497,15 @@ function mulai() {
   $('status').textContent = `Disimpan ${DATA.disimpan}. ${DATA.status}.` + (DATA.pengguna.peran === 'contoh' ? ' Nama dan angka di halaman ini karangan.' : '');
 
   $('menu').onclick = e => { const b = e.target.closest('button'); if (b) { halaman = b.value; $('cari').value = ''; kosongkanSaringan(); pindah(); scrollTo(0, 0); } };
-  $('cari').oninput = () => { if (![...HAL_ORANG, ...HAL_CASE].includes(halaman)) halaman = 'orang'; tampilkan(); };
+  $('cari').oninput = () => { if (![...HAL_ORANG, ...HAL_CASE, ...Object.keys(HAL_PRODUK)].includes(halaman)) halaman = 'orang'; tampilkan(); };
   $('isi').onchange = e => {
     if (e.target.id === 'urut') { urut = e.target.value; pindah(); }
     if (e.target.dataset.saring) ubahSaringan(e.target);
   };
   $('isi').onclick = e => {
     const tab = e.target.closest('[data-shift]'), baris = e.target.closest('[data-nik]');
-    const kelompok = e.target.closest('[data-kelompok]');
+    const kelompok = e.target.closest('[data-kelompok]'), lorong = e.target.closest('[data-lorong]');
+    if (lorong) { centang('lorong', lorong.dataset.lorong); saring.penuh = false; tampilkan(); document.querySelector(`[data-lorong="${lorong.dataset.lorong}"]`).focus(); }
     if (kelompok) bukaKelompok(kelompok.dataset.kelompok);
     if (e.target.closest('[data-ulang]')) { $('cari').value = ''; kosongkanSaringan(); pilihBulan(bulanIni); tampilkan(); }
     if (e.target.closest('[data-penuh]')) { saring.penuh = true; tampilkan(); }
@@ -511,7 +514,7 @@ function mulai() {
     if (tab) { shift = Number(tab.dataset.shift); pindah(); }
     if (baris) bukaDetail(Number(baris.dataset.nik));
   };
-  $('isi').onmousemove = e => { if ($('tren')) tunjukTitik(e.target.closest('#tren') ? titikTerdekat(e) : -1); };
+  $('isi').onmousemove = e => { tunjukLokasi(e); if ($('tren')) tunjukTitik(e.target.closest('#tren') ? titikTerdekat(e) : -1); };
   $('detail').onclick = e => { if (e.target === $('detail')) $('detail').close(); };
   onresize = pasangPenanda;
   document.onclick = document.onkeydown = tutupPilihan;
