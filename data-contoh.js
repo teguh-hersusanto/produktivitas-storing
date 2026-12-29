@@ -66,6 +66,14 @@ const CONTOH = (() => {
     heatmap.push({ lorong: l, rak: r, isi: Array.from({ length: 16 }, (_, i) => acak() > l / 22 ? 0 : i < 2 ? 1 + Math.floor(acak() ** 3 * 8) : acak() < 0.05 ? 2 : 1) });
   }
 
+  const namaSku = {};
+  ['Karpet pintu sedang', 'Kotak simpan besar', 'Sikat lantai putih', 'Rak sepatu 4 susun', 'Lampu meja', 'Bantal sofa', 'Gantungan baju', 'Kursi lipat']
+    .forEach((nama, i) => namaSku[90001001 + i] = nama);
+  heatmap.forEach(r => {
+    r.stok = {};
+    r.isi.forEach((jumlah, i) => { if (jumlah) r.stok[i] = Object.fromEntries(Object.keys(namaSku).slice(0, jumlah).map(sku => [sku, 1 + Math.floor(acak() * 90)])); });
+  });
+
   mpp.forEach(o => delete o.kemampuan);
-  return { mpp, harian, aktivitas, persen, petugas, release, balikan, heatmap, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
+  return { mpp, harian, aktivitas, persen, petugas, release, balikan, heatmap, artikel: namaSku, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
 })();

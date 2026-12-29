@@ -1,5 +1,6 @@
 // Heatmap lokasi gudang baru: jumlah article di tiap lokasi, dari sheet HEATMAP LOKASI GUDANG BARU.
-// Satu baris DATA.heatmap = satu rak: { lorong, rak, isi }. isi = 16 angka urut 1A, 1B, 2A, ... 8B. null = lokasinya tidak ada.
+// Satu baris DATA.heatmap = satu rak: { lorong, rak, isi, stok }. isi = 16 angka urut 1A, 1B, 2A, ... 8B. null = lokasinya tidak ada.
+// stok[urutan] = { sku: qty } di lokasi itu, dan DATA.artikel = { sku: nama }.
 
 const batasArticle = level => level === 1 ? 4 : 1; // lebih dari ini = over
 const nol = (n, panjang) => String(n).padStart(panjang, '0');
@@ -11,7 +12,8 @@ async function muatHeatmap() {
   if (sedangMuat) return;
   sedangMuat = true;
   try {
-    DATA.heatmap = (await minta('heatmap')).heatmap;
+    const { heatmap, artikel } = await minta('heatmap');
+    Object.assign(DATA, { heatmap, artikel });
     saring.lorong = lorongAwal();
   } catch (galat) {
     galatHeatmap = galat.message;
@@ -66,7 +68,7 @@ function isiHeatmap() {
     <section class="kaca kartu"><div class="kartu-atas"><h2>Jumlah article per lokasi</h2>
       <p class="skala"><i class="k0"></i>Kosong<i class="k1"></i>1<i class="k2"></i>2<i class="k3"></i>3<i class="k4"></i>4 article<i class="kx"></i>Over</p></div>
       ${nomor.filter(n => lolos('lorong', n)).map(petaLorong).join('')}
-      <p class="ket-batang">Over = lebih dari 4 article di level 1, atau lebih dari 1 article di level 2 sampai 8. Arahkan kursor ke satu kotak untuk melihat lokasi dan jumlahnya.</p><div id="tipLokasi" hidden></div></section>
+      <p class="ket-batang">Over = lebih dari 4 article di level 1, atau lebih dari 1 article di level 2 sampai 8. Arahkan kursor ke satu kotak untuk melihat lokasi dan isinya.</p><div id="tipLokasi" hidden></div></section>
     <section class="kaca kartu berisi"><div class="kartu-atas"><h2>Daftar lokasi over</h2><small>${angka(over.length)} lokasi, terbanyak dulu</small></div>
       ${baris.length ? tabelPanjang('<th>Lokasi</th><th>Level</th><th class="angka">Jumlah article</th><th class="angka">Batas</th><th class="angka">Kelebihan</th>', baris) : '<p class="hampa">Tidak ada lokasi over.</p>'}</section>`;
 }
@@ -94,6 +96,12 @@ function petaLorong(nomor) {
     <text class="jalan" x="${lebar / 2}" y="${bawah - P.jalan / 2 + 4}" text-anchor="middle">LORONG ${nol(nomor, 2)}</text></svg>`;
 }
 
+/** Daftar artikel di satu lokasi, qty terbanyak dulu. */
+function daftarArtikel(stok) {
+  return Object.entries(stok || {}).sort((a, b) => b[1] - a[1])
+    .map(([sku, qty]) => `<tr><td>${aman(sku)}</td><td>${aman(DATA.artikel[sku])}</td><td class="angka">${angka(qty)}</td></tr>`).join('');
+}
+
 /** Keterangan satu kotak di bawah kursor. */
 function tunjukLokasi(e) {
   const peta = e.target.closest('.peta'), tip = $('tipLokasi'), P = PETA;
@@ -107,10 +115,14 @@ function tunjukLokasi(e) {
   if (x < 0 || y < 0 || level < 1 || level > 8) return;
   const kolom = Math.floor(x / P.rak), kanan = x % P.rak >= P.kotak + 0.25 ? 1 : 0, sisi = ganjil ? kanan : 1 - kanan;
   const rak = kolom * 2 + (ganjil ? 1 : 2), lorong = Number(peta.dataset.nomor);
-  const r = DATA.heatmap.find(d => d.lorong === lorong && d.rak === rak), article = r ? r.isi[(level - 1) * 2 + sisi] : null;
+  const r = DATA.heatmap.find(d => d.lorong === lorong && d.rak === rak), urutan = (level - 1) * 2 + sisi, article = r ? r.isi[urutan] : null;
   if (article === null) return;
   tip.innerHTML = `<b>${namaLokasi({ lorong, rak, level, sisi: 'AB'[sisi] })}</b> ${article ? article + ' article' : 'kosong'}${article > batasArticle(level) ? ', over' : ''}`;
+  const isiLokasi = daftarArtikel(r.stok && r.stok[urutan]);
+  if (isiLokasi) tip.innerHTML += `<table><tr><th>SKU</th><th>Artikel</th><th class="angka">Qty</th></tr>${isiLokasi}</table>`;
   tip.hidden = false;
-  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
-  tip.style.top = e.clientY + 16 + 'px';
+  // Kalau tidak muat, pindah ke kiri kursor dan geser ke atas secukupnya, supaya kotaknya tidak tertutup
+  const muat = e.clientX + 14 + tip.offsetWidth < document.documentElement.clientWidth;
+  tip.style.left = Math.max(8, muat ? e.clientX + 14 : e.clientX - 14 - tip.offsetWidth) + 'px';
+  tip.style.top = Math.max(8, Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 8)) + 'px';
 }
