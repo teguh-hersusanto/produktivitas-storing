@@ -370,7 +370,7 @@ function grafikTren() {
   for (let s = min; s <= maks; s += maks - min > 50 ? 20 : 10) skala.push(s);
   const lompat = Math.ceil(titik.length / 9), akhir = titik.length - 1, dasar = G.t - G.bawah;
   return `<div class="grafik"><svg id="tren" viewBox="0 0 ${G.l} ${G.t}" role="img" aria-label="Capaian harian, tertinggi ${persenTitik(Math.max)}, terendah ${persenTitik(Math.min)}">
-    <defs><linearGradient id="isian" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563eb" stop-opacity=".28"/><stop offset="1" stop-color="#2563eb" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="isian" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2459f0" stop-opacity=".28"/><stop offset="1" stop-color="#2459f0" stop-opacity="0"/></linearGradient></defs>
     ${skala.map(s => `<line class="${s === 100 ? 'target' : 'kisi-garis'}" x1="${G.kiri}" x2="${G.l - G.kanan}" y1="${y(s / 100)}" y2="${y(s / 100)}"/><text x="${G.kiri - 8}" y="${y(s / 100) + 4}" text-anchor="end">${s}%</text>`).join('')}
     <path d="${garis('tim')}L${x(akhir)} ${dasar}L${x(0)} ${dasar}Z" class="luas" fill="url(#isian)" stroke="none"/>
     ${dibandingkan() ? `<path class="garis g2" d="${garis('semua')}"/>` : ''}<path class="garis g1" d="${garis('tim')}"/>
