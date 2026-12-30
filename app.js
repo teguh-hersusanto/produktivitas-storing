@@ -13,7 +13,6 @@ const HAL_ORANG = ['orang', 'kehadiran'], HAL_CASE = ['berulang', 'detail'];
 const saring = { area: [], dari: '', sampai: '', alasan: [], batch: [], status: [], proses: [], lorong: [], penuh: false, buka: '' };
 let shift = 0; // 0 = semua shift, hanya dipakai untuk periode satu hari
 let urut = 'rendah';
-let titik = [];      // titik grafik tren yang sedang tampil
 
 function tanggalTeks(tgl, denganTahun) {
   const [t, b, h] = tgl.split('-');
@@ -80,7 +79,7 @@ function dalamPeriode(x) {
   return x.tgl >= saring.dari && x.tgl <= saring.sampai;
 }
 
-/** Tanggal untuk tren, riwayat, dan tabel persentase: sesuai periode, atau sebulan penuh kalau periodenya cuma satu hari. */
+/** Tanggal untuk riwayat dan tabel persentase: sesuai periode, atau sebulan penuh kalau periodenya cuma satu hari. */
 function hariTren() {
   if (saring.dari === saring.sampai) return hariDalamBulan(saring.dari.slice(0, 7));
   const hari = [];
@@ -209,65 +208,21 @@ function tampilkan() {
   $('isi').innerHTML = isi(harian, aktivitas, satuHari);
 }
 
-/** Capaian per tanggal. Tanggal tanpa nilai dilewati. */
-function trenHarian() {
-  return hariTren().map(tgl => {
-    const h = DATA.harian.filter(x => x.tgl === tgl);
-    return { tgl, tim: capaian(h.filter(x => areaCocok(x.area))), semua: capaian(h) };
-  }).filter(x => x.tim !== null);
-}
-
-/** Garis semua area hanya untuk yang boleh melihat semua area dan sedang memilih area tertentu. */
-function dibandingkan() {
-  return saring.area.length && !DATA.pengguna.area;
-}
-
-/** Capaian periode sebelumnya: hari sebelumnya yang ada datanya, atau bulan sebelumnya. Rentang lain tidak dibandingkan. */
-function sebelumnya(satuHari) {
-  const p = satuHari ? saring.dari : bulanPenuh();
-  const semua = [...new Set(DATA.harian.map(h => satuHari ? h.tgl : h.tgl.slice(0, 7)))].sort();
-  const lalu = semua[semua.indexOf(p) - 1];
-  return lalu && { nama: satuHari ? tanggalTeks(lalu) : BULAN[lalu.slice(5) - 1], skor: capaian(DATA.harian.filter(h => h.tgl.startsWith(lalu) && areaCocok(h.area))) };
-}
-
 function isiRingkasan(harian, aktivitas, satuHari) {
-  const skor = capaian(harian);
-  const persen = skor === null ? null : Math.round(skor * 100);
-  const lalu = sebelumnya(satuHari);
-  const beda = lalu && lalu.skor !== null && persen !== null ? persen - Math.round(lalu.skor * 100) : null;
-  const dinilai = daftarOrang(harian, aktivitas).filter(o => o.skor !== null);
-  const capai = dinilai.filter(o => Math.round(o.skor * 100) >= 100).length;
-  const hadir = hitungHadir(harian);
-  titik = trenHarian();
-
-  const job = perJobdesk(aktivitas);
-  const kartuJob = Object.keys(SATUAN).map(nama => {
-    const j = job.find(x => x.nama === nama) || { hasil: 0, target: 0, persen: null };
-    return `<section class="kaca kartu sejajar"><div><h3>${ikon(nama)}${nama}</h3><p class="besar">${angka(j.hasil)}</p>
-      <small>${j.target ? `dari ${angka(j.target)} ${SATUAN[nama]}` : j.hasil ? tanpaTarget(j) : 'tidak ada plot'}</small>
-      ${j.target && j.tanpa ? `<small class="luar">${angka(j.tanpa)} tanpa target</small>` : ''}</div>${lingkaran(j.persen)}</section>`;
-  }).join('');
-  const lima = (judul, cara) => `<section class="kaca kartu lima"><h3>${ikon(cara)}${judul}</h3>${dinilai.length ? `<table><tbody>${urutkan(dinilai, cara).slice(0, 5).map(barisLima).join('')}</tbody></table>` : '<p class="hampa">Belum ada orang yang dinilai.</p>'}</section>`;
-
   return `${isiFulfillment()}
-    <h2 class="bagian">Produktivitas ${teksPeriode()}</h2>
+    ${kartuDemand()}
+    <h2 class="bagian">Occupancy dan absensi</h2>
     <div class="kisi hasil">
-      <section class="kartu-utama"><h3>Capaian ${saring.area.length ? teksArea().toLowerCase() : 'tim'}</h3>${pengukur(skor)}
-        <p>${beda === null ? 'dari target' : `<b>${beda > 0 ? '+' : ''}${beda} poin</b> dari ${lalu.nama}`}</p>
-        <p><b>${capai} dari ${dinilai.length} orang</b><br>mencapai target</p><small>Garis kuning = target 100%</small></section>
-      <div class="kisi empat-job">${kartuJob}</div>
-      <section class="kaca kartu"><h3>${ikon('area')}Absensi area</h3>${absensiArea(satuHari)}</section>
+      ${kartuOccupancy()}
+      <section class="kaca kartu"><h3>${ikon('area')}Absensi area, ${teksPeriode()}</h3>${absensiArea(satuHari)}</section>
     </div>
     <h2 class="bagian">Persentase picking</h2>
-    ${kartuPersen()}
-    <h2 class="bagian">Tren dan kehadiran</h2>
-    <div class="kisi duatiga">
-      <section class="kaca kartu"><div class="kartu-atas"><div><h3>${ikon('tren')}Tren capaian</h3>${keteranganTren()}</div>
-        <dl class="angka-tren"><div><dt>Tertinggi</dt><dd>${persenTitik(Math.max)}</dd></div><div><dt>Terendah</dt><dd>${persenTitik(Math.min)}</dd></div></dl></div>${grafikTren()}</section>
-      <section class="kaca kartu"><h3>${ikon('hadir')}Kehadiran</h3>${donat(hadir)}<small>Persen hadir dihitung dari jadwal masuk.</small></section>
-    </div>
-    <div class="bagian-atas"><h2 class="bagian">Orang</h2><button class="utama" data-semua>Lihat semua</button></div>
-    <div class="kisi dua">${lima('Capaian terendah', 'rendah')}${lima('Capaian tertinggi', 'tinggi')}</div>`;
+    ${kartuPersen()}`;
+}
+
+/** Baru tampilannya. Hitungan dan datanya belum ada, jadi pengukurnya masih kosong. */
+function kartuOccupancy() {
+  return `<section class="kartu-utama"><h3>Occupancy</h3>${pengukur(null)}<p>Data belum tersedia</p></section>`;
 }
 
 /** Hadir, sakit, dan izin per area. Anggota tim hanya menerima jumlah tidak hadir, karena alasannya tidak dikirim server. */
@@ -284,26 +239,13 @@ function absensiArea(satuHari) {
 }
 
 const IKON = {
-  Picking: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
-  Putaway: 'M12 3v10m-4-4 4 4 4-4M4 15v5h16v-5',
-  Replenish: 'M5 12a7 7 0 0 1 12-5l2 2m0-5v5h-5M19 12a7 7 0 0 1-12 5l-2-2m0 5v-5h5',
-  Pressing: 'M4 4h16M4 20h16M12 7v3m-2-1 2 2 2-2M12 17v-3m-2 1 2-2 2 2',
   area: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   lv1: 'M4 4v16M20 4v16M4 9h16M4 18h16M9 18v-5h6v5',
-  lv12: 'M4 4v16M20 4v16M4 11h16M4 18h16M9 18v-4h6v4M9 11V7h6v4',
-  tren: 'M4 17l5-6 4 3 7-8M15 6h5v5',
-  hadir: 'M8 12l3 3 5-6M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
-  rendah: 'M12 5v14m-5-5 5 5 5-5',
-  tinggi: 'M12 19V5m-5 5 5-5 5 5'
+  lv12: 'M4 4v16M20 4v16M4 11h16M4 18h16M9 18v-4h6v4M9 11V7h6v4'
 };
 
 function ikon(nama) {
   return `<span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IKON[nama]}"/></svg></span>`;
-}
-
-function barisLima(o) {
-  return `<tr data-nik="${o.nik}"><td><div class="orang5"><span class="avatar kecil">${inisial(o.nama)}</span>
-    <div><button class="nama">${aman(o.nama)}</button><small>${rincian(o)}</small></div></div></td><td>${nilai(o.skor)}</td></tr>`;
 }
 
 /** Lingkaran persen kecil. Penuh = 100% atau lebih, warnanya mengikuti status. */
@@ -314,88 +256,15 @@ function lingkaran(skor) {
     <text x="30" y="34" text-anchor="middle">${skor === null ? '-' : Math.round(skor * 100) + '%'}</text></svg>`;
 }
 
-/** Pengukur setengah lingkaran, dari 0 sampai 125%. Garis kecil = target 100%. */
-function pengukur(skor) {
-  const busur = 'M20 100A80 80 0 0 1 180 100', panjang = Math.PI * 80, sudut = Math.PI * (1 - 1 / 1.25);
-  const ujung = r => `${100 + r * Math.cos(sudut)} ${100 - r * Math.sin(sudut)}`;
-  return `<svg class="pengukur" viewBox="0 0 200 112" role="img" aria-label="Capaian ${skor === null ? 'belum ada' : Math.round(skor * 100) + ' persen'}"><path d="${busur}"/>
-    ${skor ? `<path class="isi" d="${busur}" stroke-dasharray="${Math.min(skor / 1.25, 1) * panjang} ${panjang}"/>` : ''}
-    <path class="target-ukur" d="M${ujung(68)}L${ujung(92)}"/><text x="100" y="98" text-anchor="middle">${skor === null ? '-' : Math.round(skor * 100) + '%'}</text></svg>`;
+/** Pengukur setengah lingkaran, dari 0 sampai 100%. */
+function pengukur(persen) {
+  const busur = 'M20 100A80 80 0 0 1 180 100', panjang = Math.PI * 80, teks = persen === null ? '-' : Math.round(persen * 100) + '%';
+  return `<svg class="pengukur" viewBox="0 0 200 112" role="img" aria-label="Occupancy ${persen === null ? 'belum ada' : teks}"><path d="${busur}"/>
+    ${persen ? `<path class="isi" d="${busur}" stroke-dasharray="${Math.min(persen, 1) * panjang} ${panjang}"/>` : ''}<text x="100" y="98" text-anchor="middle">${teks}</text></svg>`;
 }
 
 function inisial(nama) {
   return aman(nama.trim().split(/\s+/).slice(0, 2).map(k => k[0]).join(''));
-}
-
-function persenTitik(pilih) {
-  return titik.length ? Math.round(pilih(...titik.map(x => x.tim)) * 100) + '%' : '-';
-}
-
-function donat(jumlahStatus) {
-  const nama = ['Hadir', 'Tidak hadir', 'Cuti', 'Libur'], total = jumlah(jumlahStatus, n => n), keliling = 2 * Math.PI * 26;
-  const terjadwal = jumlahStatus[0] + jumlahStatus[1], persen = terjadwal ? Math.round(jumlahStatus[0] / terjadwal * 100) + '%' : '-';
-  let mulai = 0;
-  const busur = jumlahStatus.map((n, i) => {
-    const panjang = total ? n / total * keliling : 0;
-    const b = n ? `<circle class="d${i}" cx="34" cy="34" r="26" stroke-dasharray="${Math.max(panjang - 2, 1)} ${keliling}" stroke-dashoffset="${-mulai}"><title>${nama[i]}: ${angka(n)}</title></circle>` : '';
-    mulai += panjang;
-    return b;
-  }).join('');
-  return `<div class="donat"><svg viewBox="0 0 68 68" aria-hidden="true"><g transform="rotate(-90 34 34)">${busur}</g>
-    <text x="34" y="36" text-anchor="middle">${persen}</text><text class="kecil" x="34" y="43" text-anchor="middle">hadir</text></svg>
-    <ul>${nama.map((k, i) => `<li><i class="d${i}"></i>${k} <b>${angka(jumlahStatus[i])}</b></li>`).join('')}</ul></div>`;
-}
-
-function keteranganTren() {
-  return dibandingkan() ? `<small class="legenda"><i class="g1"></i>${teksArea()} <i class="g2"></i>Semua area, ${teksTren()}</small>` : `<small>${teksArea()}, ${teksTren()}</small>`;
-}
-
-const G = { l: 640, t: 230, kiri: 44, kanan: 12, atas: 12, bawah: 28 }; // ukuran grafik
-let sumbu = null;
-
-function grafikTren() {
-  if (!titik.length) return '<p class="hampa">Belum ada capaian di periode ini.</p>';
-  const semuaNilai = titik.flatMap(x => dibandingkan() ? [x.tim, x.semua] : [x.tim]).map(s => s * 100);
-  const min = Math.floor(Math.min(...semuaNilai, 90) / 10) * 10, maks = Math.ceil(Math.max(...semuaNilai, 110) / 10) * 10;
-  const x = i => titik.length === 1 ? (G.kiri + G.l - G.kanan) / 2 : G.kiri + i * (G.l - G.kiri - G.kanan) / (titik.length - 1);
-  const y = s => G.atas + (maks - s * 100) / (maks - min) * (G.t - G.atas - G.bawah);
-  sumbu = { x, y };
-  // Lengkungnya tidak pernah melewati nilai sebenarnya
-  const garis = kunci => titik.map((p, i) => {
-    if (!i) return `M${x(0)} ${y(p[kunci])}`;
-    const tengah = (x(i - 1) + x(i)) / 2;
-    return `C${tengah} ${y(titik[i - 1][kunci])} ${tengah} ${y(p[kunci])} ${x(i)} ${y(p[kunci])}`;
-  }).join('');
-  const skala = [];
-  for (let s = min; s <= maks; s += maks - min > 50 ? 20 : 10) skala.push(s);
-  const lompat = Math.ceil(titik.length / 9), akhir = titik.length - 1, dasar = G.t - G.bawah;
-  return `<div class="grafik"><svg id="tren" viewBox="0 0 ${G.l} ${G.t}" role="img" aria-label="Capaian harian, tertinggi ${persenTitik(Math.max)}, terendah ${persenTitik(Math.min)}">
-    <defs><linearGradient id="isian" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a68bb" stop-opacity=".28"/><stop offset="1" stop-color="#3a68bb" stop-opacity="0"/></linearGradient></defs>
-    ${skala.map(s => `<line class="${s === 100 ? 'target' : 'kisi-garis'}" x1="${G.kiri}" x2="${G.l - G.kanan}" y1="${y(s / 100)}" y2="${y(s / 100)}"/><text x="${G.kiri - 8}" y="${y(s / 100) + 4}" text-anchor="end">${s}%</text>`).join('')}
-    <path d="${garis('tim')}L${x(akhir)} ${dasar}L${x(0)} ${dasar}Z" class="luas" fill="url(#isian)" stroke="none"/>
-    ${dibandingkan() ? `<path class="garis g2" d="${garis('semua')}"/>` : ''}<path class="garis g1" d="${garis('tim')}"/>
-    ${titik.map((p, i) => i % lompat ? '' : `<text x="${x(i)}" y="${G.t - 8}" text-anchor="middle">${tanggalTeks(p.tgl)}</text>`).join('')}
-    <line id="pandu" y1="${G.atas}" y2="${dasar}"/>${titik.length === 1 ? `<circle class="tunggal" cx="${x(0)}" cy="${y(titik[0].tim)}" r="5"/>` : ''}<circle id="bulat" r="5"/></svg><div id="tip" hidden></div></div>
-    <p class="ket-batang">Garis putus-putus = target 100%. Klik satu tanggal untuk membukanya.</p>`;
-}
-
-/** Memindahkan garis bantu grafik ke tanggal ke-i, dan menyembunyikannya kalau i = -1. */
-function tunjukTitik(i) {
-  const p = titik[i];
-  $('tren').classList.toggle('aktif', !!p);
-  $('tip').hidden = !p;
-  if (!p) return;
-  const x = sumbu.x(i), y = sumbu.y(p.tim);
-  $('pandu').setAttribute('x1', x); $('pandu').setAttribute('x2', x);
-  $('bulat').setAttribute('cx', x); $('bulat').setAttribute('cy', y);
-  $('tip').innerHTML = `<b>${Math.round(p.tim * 100)}%</b> ${tanggalTeks(p.tgl)}` + (dibandingkan() ? `<br>Semua area ${Math.round(p.semua * 100)}%` : '');
-  $('tip').style.left = Math.min(Math.max(x / G.l * 100, 12), 88) + '%';
-  $('tip').style.top = y / G.t * 100 + '%';
-}
-
-function titikTerdekat(e) {
-  const kotak = $('tren').getBoundingClientRect(), x = (e.clientX - kotak.left) / kotak.width * G.l;
-  return titik.reduce((dekat, _, i) => Math.abs(sumbu.x(i) - x) < Math.abs(sumbu.x(dekat) - x) ? i : dekat, 0);
 }
 
 function persenHadir([hadir, tidak]) {
@@ -475,9 +344,10 @@ function bukaDetail(nik) {
 /** Memasang data baru, lalu menampilkan bulan berjalan. Anggota langsung ke areanya sendiri. */
 function pakaiData(data) {
   DATA = data;
+  DATA.demand = DATA.demand || []; // server versi lama belum mengirim demand
   orang = new Map(DATA.mpp.map(o => [o.nik, o]));
   saring.area = areaAwal();
-  $('avatar').textContent = inisial(DATA.pengguna.nama);
+  $('avatar').innerHTML = DATA.pengguna.peran === 'admin' ? '<img src="arc.png" alt="">' : inisial(DATA.pengguna.nama);
   $('menuAkun').hidden = DATA.pengguna.peran === 'contoh';
   $('tombolBuat').hidden = DATA.pengguna.peran !== 'admin';
   mulai();
@@ -509,12 +379,10 @@ function mulai() {
     if (kelompok) bukaKelompok(kelompok.dataset.kelompok);
     if (e.target.closest('[data-ulang]')) { $('cari').value = ''; kosongkanSaringan(); pilihBulan(bulanIni); tampilkan(); }
     if (e.target.closest('[data-penuh]')) { saring.penuh = true; tampilkan(); }
-    if (e.target.closest('[data-semua]')) { halaman = 'orang'; pindah(); scrollTo(0, 0); }
-    if (e.target.closest('#tren')) { saring.dari = saring.sampai = titik[titikTerdekat(e)].tgl; pindah(); }
     if (tab) { shift = Number(tab.dataset.shift); pindah(); }
     if (baris) bukaDetail(Number(baris.dataset.nik));
   };
-  $('isi').onmousemove = e => { tunjukLokasi(e); if ($('tren')) tunjukTitik(e.target.closest('#tren') ? titikTerdekat(e) : -1); };
+  $('isi').onmousemove = tunjukLokasi;
   $('detail').onclick = e => { if (e.target === $('detail')) $('detail').close(); };
   onresize = pasangPenanda;
   document.onclick = document.onkeydown = tutupPilihan;

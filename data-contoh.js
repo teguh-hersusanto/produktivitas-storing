@@ -1,4 +1,4 @@
-// Data karangan. Susunannya sama dengan tab MPP, Harian, Aktivitas, dan Persentase Picking di database, ditambah data Managemen Case ID,
+// Data karangan. Susunannya sama dengan tab MPP, Harian, Aktivitas, Persentase Picking, dan Demand Putaway di database, ditambah data Managemen Case ID,
 // dan bentuknya sama dengan yang dikirim Apps Script. Dipakai selama ALAMAT_API masih kosong.
 const CONTOH = (() => {
   let benih = 7;
@@ -74,6 +74,18 @@ const CONTOH = (() => {
     r.isi.forEach((jumlah, i) => { if (jumlah) r.stok[i] = Object.fromEntries(Object.keys(namaSku).slice(0, jumlah).map(sku => [sku, 1 + Math.floor(acak() * 90)])); });
   });
 
+  // Demand putaway: LPN masuk FLR, LPN ke racking, dan sisanya, per area dan semua area
+  const sisaArea = [0, 90, 60, 40];
+  const demand = tanggal.flatMap(tgl => {
+    const perArea = [1, 2, 3].map(a => {
+      const masuk = Math.round((160 - a * 30) * (0.6 + acak() * 0.8)), keluar = Math.min(sisaArea[a] + masuk, Math.round((160 - a * 30) * (0.6 + acak() * 0.8)));
+      sisaArea[a] += masuk - keluar;
+      return { tgl, area: a, masuk, keluar, sisa: sisaArea[a], masukBaru: masuk, keluarBaru: keluar };
+    });
+    const total = kunci => perArea.reduce((n, d) => n + d[kunci], 0);
+    return [...perArea, { tgl, area: 'Semua', masuk: total('masuk'), keluar: total('keluar'), sisa: total('sisa'), masukBaru: total('masuk'), keluarBaru: total('keluar') }];
+  });
+
   mpp.forEach(o => delete o.kemampuan);
-  return { mpp, harian, aktivitas, persen, petugas, release, balikan, heatmap, artikel: namaSku, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
+  return { mpp, harian, aktivitas, persen, demand, petugas, release, balikan, heatmap, artikel: namaSku, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
 })();
