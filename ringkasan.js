@@ -28,12 +28,12 @@ function isiRingkasan() {
   const persen = DATA.persen.filter(p => dalamPeriode(p) && areaCocok(p.area));
   const kartuLevel = ({ nama, kunci, target }) => {
     const h = hitungPersen(persen, kunci);
-    return kartuKpi(kunci, 'Picking ' + nama.toLowerCase(), h.total ? persenSatu(h.persen) : '-', h.total ? `${angka(h.hasil)} dari ${angka(h.total)} Case ID` : 'Belum ada data', h.persen, target);
+    return kartuKpi(kunci, 'Picking ' + nama.replace('Level', 'Lv').replace(' + ', '+'), h.total ? persenSatu(h.persen) : '-', h.total ? `${angka(h.hasil)} dari ${angka(h.total)} Case ID` : 'Belum ada data', h.persen, target);
   };
   const ketAbsen = DATA.pengguna.area ? `${angka(a.tidak)} tidak hadir` : `${angka(a.sakit)} sakit, ${angka(a.izin)} izin` + (a.tanpa ? `, ${angka(a.tanpa)} tanpa keterangan` : '');
 
   return `<div class="kisi empat">
-      ${kartuKpi('cek', 'Fulfillment picking', f.release ? persenDua(f.persen) : '-', f.release ? `${angka(f.balik)} balikan dari ${angka(f.release)} Case ID` : 'Belum ada data', f.persen, TARGET_FULFILLMENT)}
+      ${kartuKpi('cek', 'Fulfillment', f.release ? persenDua(f.persen) : '-', f.release ? `${angka(f.balik)} balikan dari ${angka(f.release)} Case ID` : 'Belum ada data', f.persen, TARGET_FULFILLMENT)}
       ${LEVEL.map(kartuLevel).join('')}
       ${kartuKpi('gudang', 'Occupancy', '-', 'Data belum tersedia', null)}
     </div>

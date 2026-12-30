@@ -153,6 +153,7 @@ form button.utama:disabled { opacity: .6; cursor: default; }
 .kpi .batang { height: 6px; margin: 8px 0; }
 .kpi small { display: block; }
 .per-area { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.kpi h3, .merek small { white-space: nowrap; }
 .kpi h3 small, .per-area h3 small { margin-left: auto; font-weight: 400; }
 .per-area dl > div { display: flex; justify-content: space-between; align-items: center; min-height: 24px; }
 .per-area dt { color: var(--redup); font-size: 12px; }
@@ -241,6 +242,16 @@ form button.utama:disabled { opacity: .6; cursor: default; }
   #menu button { min-height: 32px; }
   #menuAkun button { min-height: 30px; }
   .samping h2, .samping #menu h2 { margin-top: 10px; }
+}
+
+@media (min-width: 901px) and (max-height: 680px) { /* layar laptop dengan zoom Windows 150% */
+  body { grid-template-columns: 220px 1fr; }
+  .samping { top: 8px; height: calc(100vh - 16px); margin: 8px 0 8px 16px; padding: 10px 12px; }
+  .merek { margin-bottom: 8px; }
+  #menu button { min-height: 28px; margin-bottom: 1px; }
+  #menuAkun { margin-top: 6px; padding-top: 4px; }
+  #menuAkun button { min-height: 26px; }
+  .samping h2, .samping #menu h2 { margin: 6px 12px 2px; }
 }
 
 /* Gerakan: hanya saat berpindah, tidak ada yang berjalan terus */
