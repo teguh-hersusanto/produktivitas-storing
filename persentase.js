@@ -1,4 +1,4 @@
-// Persentase picking: kartu di Summary dan halaman pergerakan per lorong per tanggal.
+// Persentase picking: hitungan untuk Summary dan halaman pergerakan per lorong per tanggal.
 
 const LORONG = { 1: [13, 14, 15, 16, 17], 2: [9, 10, 11, 12], 3: [3, 4, 5, 6, 7, 8] };
 const LEVEL = [{ nama: 'Level 1', kunci: 'lv1', target: 0.8 }, { nama: 'Level 1 + 2', kunci: 'lv12', target: 0.9 }];

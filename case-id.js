@@ -1,4 +1,4 @@
-// Managemen Case ID: kartu Fulfillment di Summary, halaman Balikan berulang, dan halaman Detail balikan.
+// Managemen Case ID: hitungan fulfillment untuk Summary, halaman Balikan berulang, dan halaman Detail balikan.
 
 const TARGET_FULFILLMENT = 0.99;
 const BATAS_BARIS = 100; // baris tabel yang langsung tampil
@@ -15,36 +15,12 @@ function balikanTerpilih(dari, sampai) {
   return DATA.balikan.filter(b => b.tgl >= dari && b.tgl <= sampai && areaCocok(b.area));
 }
 
-// ---------- Kartu di Summary ----------
-
-/** Release dibanding balikan. Seperti sheet Managemen Case ID, yang dihitung hanya balikan Area 1 sampai 3. */
-function isiFulfillment() {
-  const hitung = daftarArea => {
-    const release = jumlah(DATA.release.filter(r => dalamPeriode(r) && daftarArea.includes(r.area)), r => r.total);
-    const balik = DATA.balikan.filter(b => dalamPeriode(b) && daftarArea.includes(b.area)).length;
-    return { release, balik, persen: release ? 1 - balik / release : null };
-  };
-  const judul = '<h2 class="bagian">Fulfillment picking</h2>';
-  const total = hitung(areaTampil());
-  if (!total.release) return judul + '<section class="kaca kartu"><p class="hampa">Data release belum ada untuk periode ini.</p></section>';
-
-  const tgl = DATA.release.filter(dalamPeriode).map(r => r.tgl).sort();
-  const label = x => x === null ? '-' : `<span class="nilai ${x >= TARGET_FULFILLMENT ? 'baik' : 'kurang'}">${persenDua(x)}</span>`;
-  const perArea = areaTampil().map(a => {
-    const h = hitung([a]);
-    return `<tr><td><b>Area ${a}</b></td><td class="angka">${angka(h.release)}</td><td class="angka">${angka(h.balik)}</td><td class="angka">${label(h.persen)}</td></tr>`;
-  }).join('');
-
-  return judul + `<section class="kaca kartu fulfil">
-    <div class="fulfil-angka">
-      <div><small>Release</small><p class="besar">${angka(total.release)}</p><small>Case ID</small></div>
-      <div><small>Balikan</small><p class="besar">${angka(total.balik)}</p><small>${persenDua(total.balik / total.release)}</small></div>
-      <div><small>Fulfillment</small><p class="besar">${persenDua(total.persen)}</p>
-        <span class="nilai ${total.persen >= TARGET_FULFILLMENT ? 'baik">Sesuai' : 'kurang">Di bawah'} target ${TARGET_FULFILLMENT * 100}%</span></div>
-      <p class="ket-batang">${saring.area.length ? teksArea() : 'Area 1 sampai 3'}, ${teksRentang(tgl[0], tgl.at(-1))}</p>
-    </div>
-    <table class="padat"><thead><tr><th>Area</th><th class="angka">Release</th><th class="angka">Balikan</th><th class="angka">Fulfillment</th></tr></thead><tbody>${perArea}</tbody></table>
-  </section>`;
+/** Release dibanding balikan untuk Summary. Seperti sheet Managemen Case ID, yang dihitung hanya balikan Area 1 sampai 3. */
+function hitungFulfillment(daftarArea) {
+  const isi = DATA.release.filter(r => dalamPeriode(r) && daftarArea.includes(r.area)), tgl = isi.map(r => r.tgl).sort();
+  const release = jumlah(isi, r => r.total);
+  const balik = DATA.balikan.filter(b => dalamPeriode(b) && daftarArea.includes(b.area)).length;
+  return { release, balik, persen: release ? 1 - balik / release : null, awal: tgl[0], akhir: tgl.at(-1) };
 }
 
 // ---------- Bagian yang dipakai kedua halaman ----------

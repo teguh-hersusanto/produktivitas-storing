@@ -208,37 +208,13 @@ function tampilkan() {
   $('isi').innerHTML = isi(harian, aktivitas, satuHari);
 }
 
-function isiRingkasan(harian, aktivitas, satuHari) {
-  return `${isiFulfillment()}
-    ${kartuDemand()}
-    <h2 class="bagian">Occupancy dan absensi</h2>
-    <div class="kisi hasil">
-      ${kartuOccupancy()}
-      <section class="kaca kartu"><h3>${ikon('area')}Absensi area, ${teksPeriode()}</h3>${absensiArea(satuHari)}</section>
-    </div>
-    <h2 class="bagian">Persentase picking</h2>
-    ${kartuPersen()}`;
-}
-
-/** Baru tampilannya. Hitungan dan datanya belum ada, jadi pengukurnya masih kosong. */
-function kartuOccupancy() {
-  return `<section class="kartu-utama"><h3>Occupancy</h3>${pengukur(null)}<p>Data belum tersedia</p></section>`;
-}
-
-/** Hadir, sakit, dan izin per area. Anggota tim hanya menerima jumlah tidak hadir, karena alasannya tidak dikirim server. */
-function absensiArea(satuHari) {
-  const periode = dataPeriode().harian.filter(h => areaCocok(h.area));
-  if (!periode.length) return '<p class="hampa">Belum ada data.</p>';
-  const kolom = DATA.pengguna.area ? [['Hadir', h => h.kehadiran === 'Hadir'], ['Tidak hadir', h => h.kehadiran === 'Tidak hadir']]
-    : [['Hadir', h => h.kehadiran === 'Hadir'], ['Sakit', h => h.alasan === 'Sakit'], ['Izin', h => h.alasan === 'Izin']];
-  const baris = (nama, h) => `<tr><td>${nama}</td>${kolom.map(([, cocok]) => `<td class="angka">${angka(h.filter(cocok).length)}</td>`).join('')}</tr>`;
-  const tanpa = periode.filter(h => h.alasan === 'Tanpa keterangan').length;
-  return `<table class="padat"><thead><tr><th></th>${kolom.map(([k]) => `<th class="angka">${k}</th>`).join('')}</tr></thead>
-    <tbody>${areaTampil().map(a => baris('Area ' + a, periode.filter(h => h.area === a))).join('')}${areaTampil().length > 1 ? baris('<b>Total</b>', periode) : ''}</tbody></table>
-    <p class="ket-batang">${satuHari ? 'Jumlah orang.' : 'Jumlah hari kerja semua orang.'}${tanpa ? ` Tanpa keterangan: ${angka(tanpa)}.` : ''}</p>`;
-}
-
 const IKON = {
+  cek: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M8.5 12l2.5 2.5 4.5-5',
+  gudang: 'M3 10l9-6 9 6v10H3zM8 20v-7h8v7M8 16.5h8',
+  masuk: 'M12 3v10m-4-4 4 4 4-4M4 15v5h16v-5',
+  keluar: 'M12 13V3m-4 4 4-4 4 4M4 15v5h16v-5',
+  sisa: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7.5V12l3 2',
+  orang: 'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 20c1-4 4-6 8-6s7 2 8 6',
   area: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   lv1: 'M4 4v16M20 4v16M4 9h16M4 18h16M9 18v-5h6v5',
   lv12: 'M4 4v16M20 4v16M4 11h16M4 18h16M9 18v-4h6v4M9 11V7h6v4'
@@ -248,19 +224,12 @@ function ikon(nama) {
   return `<span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IKON[nama]}"/></svg></span>`;
 }
 
-/** Lingkaran persen kecil. Penuh = 100% atau lebih, warnanya mengikuti status. */
-function lingkaran(skor) {
+/** Lingkaran persen kecil. Penuh = 100% atau lebih. Warnanya mengikuti status capaian, atau diisi sendiri. */
+function lingkaran(skor, warna = kelas(skor)) {
   const keliling = 2 * Math.PI * 24;
-  return `<svg class="lingkaran ${skor === null ? '' : 'w-' + kelas(skor)}" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24"/>
+  return `<svg class="lingkaran ${skor === null ? '' : 'w-' + warna}" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24"/>
     ${skor ? `<circle class="isi" cx="30" cy="30" r="24" transform="rotate(-90 30 30)" stroke-dasharray="${Math.min(skor, 1) * keliling} ${keliling}"/>` : ''}
     <text x="30" y="34" text-anchor="middle">${skor === null ? '-' : Math.round(skor * 100) + '%'}</text></svg>`;
-}
-
-/** Pengukur setengah lingkaran, dari 0 sampai 100%. */
-function pengukur(persen) {
-  const busur = 'M20 100A80 80 0 0 1 180 100', panjang = Math.PI * 80, teks = persen === null ? '-' : Math.round(persen * 100) + '%';
-  return `<svg class="pengukur" viewBox="0 0 200 112" role="img" aria-label="Occupancy ${persen === null ? 'belum ada' : teks}"><path d="${busur}"/>
-    ${persen ? `<path class="isi" d="${busur}" stroke-dasharray="${Math.min(persen, 1) * panjang} ${panjang}"/>` : ''}<text x="100" y="98" text-anchor="middle">${teks}</text></svg>`;
 }
 
 function inisial(nama) {
