@@ -86,6 +86,26 @@ const CONTOH = (() => {
     return [...perArea, { tgl, area: 'Semua', masuk: total('masuk'), keluar: total('keluar'), sisa: total('sisa'), masukBaru: total('masuk'), keluarBaru: total('keluar') }];
   });
 
+  // Produktivitas Live: shift 1 sudah selesai, shift 2 berjalan sampai 19.24
+  const jamData = 19.4;
+  const live = { tgl: '2026-12-26', jamData, akhirTarikan: { picking: jamData, putaway: jamData - 0.1 }, orang: mpp.filter((o, i) => i % 7).map((o, i) => {
+    const shift = i % 2 + 1, mulai = shift * 8, istirahat = shift === 1 ? [12, 13] : [18, 19], sumber = o.jobdesk === 'Coordinator' ? '' : o.jobdesk;
+    const job = [{ nama: o.jobdesk, dari: mulai, sampai: mulai + 8, sumber, target: sumber ? target[sumber] / 7 : null }];
+    if (i % 9 === 3 && sumber === 'Picking') { job[0].sampai = mulai + 2; job.push({ nama: 'Putaway', dari: mulai + 2, sampai: mulai + 8, sumber: 'Putaway', target: 80 / 7 }); }
+    const baris = { nik: o.nik, nama: o.nama, area: o.area, shift, mulai, akhir: mulai + 8, istirahat, job, picking: {}, putaway: {}, ds: {}, replenish: 0, pressing: 0 };
+    const berhenti = i % 8 === 1 ? jamData - 2.5 : jamData; // beberapa orang berhenti lebih awal
+    job.forEach(j => {
+      for (let jam = j.dari; jam < j.sampai && jam < berhenti; jam++) {
+        if (!j.sumber || jam === istirahat[0]) continue;
+        const n = Math.round(j.target * Math.min(1, berhenti - jam) * o.kemampuan * (0.75 + acak() * 0.5));
+        if (j.sumber === 'Replenish' || j.sumber === 'Pressing') baris[j.sumber.toLowerCase()] += Math.round(n / 3);
+        else if (n) baris[j.sumber.toLowerCase()][jam] = n;
+        if (j.sumber === 'Picking') baris.ds[jam] = Math.round(n * 0.9);
+      }
+    });
+    return baris;
+  }) };
+
   mpp.forEach(o => delete o.kemampuan);
-  return { mpp, harian, aktivitas, persen, demand, petugas, release, balikan, heatmap, artikel: namaSku, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
+  return { mpp, live, harian, aktivitas, persen, demand, petugas, release, balikan, heatmap, artikel: namaSku, disimpan: '26/12/2026 23.50', status: 'Data lengkap', pengguna: { nik: 0, nama: 'Contoh Pengguna', peran: 'contoh', area: null } };
 })();

@@ -10,7 +10,7 @@ let orang; // NIK ke data orangnya
 let halaman = 'ringkasan';
 const HAL_ORANG = ['orang', 'kehadiran'], HAL_CASE = ['berulang', 'detail'];
 // Semua pilihan saringan. Daftar kosong = Semua. Tanggal berlaku di semua halaman, sisanya hanya di halaman yang punya saringannya.
-const saring = { area: [], dari: '', sampai: '', alasan: [], batch: [], status: [], proses: [], lorong: [], penuh: false, buka: '' };
+const saring = { area: [], dari: '', sampai: '', alasan: [], batch: [], status: [], proses: [], lorong: [], shift: [], penuh: false, buka: '' };
 let shift = 0; // 0 = semua shift, hanya dipakai untuk periode satu hari
 let urut = 'rendah';
 
@@ -187,13 +187,14 @@ function tampilkan() {
   const satuHari = saring.dari === saring.sampai;
 
   document.querySelectorAll('#menu button').forEach(b => b.value === halaman ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('periode').hidden = HAL_CASE.includes(halaman) || halaman === 'heatmap'; // Case ID memilih tanggal lewat saringan, heatmap selalu keadaan terakhir
+  $('periode').hidden = HAL_CASE.includes(halaman) || ['heatmap', 'live'].includes(halaman); // Case ID memilih tanggal lewat saringan, heatmap dan live selalu keadaan terakhir
   $('dari').value = saring.dari;
   $('sampai').value = saring.sampai;
   $('cari').placeholder = HAL_CASE.includes(halaman) ? 'Cari SKU atau Case ID' : 'Cari nama atau NIK';
 
   const [judul, keterangan, isi] = {
     ringkasan: [DATA.pengguna.nama, 'Selamat datang', isiRingkasan],
+    live: ['Produktivitas Live', 'Monitoring hari berjalan', isiLive],
     berulang: ['Balikan berulang', 'Managemen Case ID, ' + namaBulan(bulanDipilih()), isiBerulang],
     detail: ['Detail balikan', 'Managemen Case ID, ' + teksPeriode(), isiDetail],
     persentase: ['Persentase picking', 'Pergerakan per lorong, ' + teksTren(), isiPersentase],
@@ -318,6 +319,7 @@ function pakaiData(data) {
   saring.area = areaAwal();
   $('avatar').innerHTML = DATA.pengguna.peran === 'admin' ? '<img src="arc.png" alt="">' : inisial(DATA.pengguna.nama);
   $('menuAkun').hidden = DATA.pengguna.peran === 'contoh';
+  $('menuLive').hidden = !!DATA.pengguna.area; // hanya admin dan atasan
   $('tombolBuat').hidden = DATA.pengguna.peran !== 'admin';
   mulai();
 }
@@ -336,7 +338,7 @@ function mulai() {
   $('status').textContent = `Disimpan ${DATA.disimpan}. ${DATA.status}.` + (DATA.pengguna.peran === 'contoh' ? ' Nama dan angka di halaman ini karangan.' : '');
 
   $('menu').onclick = e => { const b = e.target.closest('button'); if (b) { halaman = b.value; $('cari').value = ''; kosongkanSaringan(); pindah(); scrollTo(0, 0); } };
-  $('cari').oninput = () => { if (![...HAL_ORANG, ...HAL_CASE, ...Object.keys(HAL_PRODUK)].includes(halaman)) halaman = 'orang'; tampilkan(); };
+  $('cari').oninput = () => { if (!['live', ...HAL_ORANG, ...HAL_CASE, ...Object.keys(HAL_PRODUK)].includes(halaman)) halaman = 'orang'; tampilkan(); };
   $('isi').onchange = e => {
     if (e.target.id === 'urut') { urut = e.target.value; pindah(); }
     if (e.target.dataset.saring) ubahSaringan(e.target);
@@ -349,6 +351,8 @@ function mulai() {
     if (e.target.closest('[data-ulang]')) { $('cari').value = ''; kosongkanSaringan(); pilihBulan(bulanIni); tampilkan(); }
     if (e.target.closest('[data-penuh]')) { saring.penuh = true; tampilkan(); }
     if (tab) { shift = Number(tab.dataset.shift); pindah(); }
+    const live = e.target.closest('[data-live]');
+    if (live) { aktivitasLive = live.dataset.live; tampilkan(); }
     if (baris) bukaDetail(Number(baris.dataset.nik));
   };
   $('isi').onmousemove = tunjukLokasi;

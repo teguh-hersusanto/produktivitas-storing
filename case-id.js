@@ -60,7 +60,7 @@ function centang(kunci, isi) {
 }
 
 function kosongkanSaringan() {
-  Object.assign(saring, { area: areaAwal(), alasan: [], batch: [], status: [], proses: [], lorong: lorongAwal(), penuh: false });
+  Object.assign(saring, { area: areaAwal(), alasan: [], batch: [], status: [], proses: [], lorong: lorongAwal(), shift: shiftSekarang(), penuh: false });
 }
 
 function ubahSaringan(input) {

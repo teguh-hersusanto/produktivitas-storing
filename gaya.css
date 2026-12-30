@@ -165,6 +165,29 @@ form button.utama:disabled { opacity: .6; cursor: default; }
 .per-area .tiga { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
 .per-area .tiga > div { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; }
 
+/* Produktivitas Live */
+.lima { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lima .kpi { padding: 14px; }
+.lima .kpi-angka small { text-align: right; line-height: 1.25; }
+.jam-data { color: var(--teks); font-size: 14px; }
+.live { table-layout: fixed; font-variant-numeric: tabular-nums; }
+.live th, .live td, .live th:first-child, .live td:first-child, .live th:last-child, .live td:last-child { padding: 2px 2px; text-align: center; font-size: 12px; line-height: 17px; }
+.live thead th { color: var(--teks); }
+.live th:first-child { width: 66px; }
+.live .sedang { width: 52px; }
+.live .capai { width: 66px; }
+.live thead th:nth-child(2) { text-align: left; } /* tanpa lebar = mengisi sisa tempat */
+.live .nilai { padding: 0 8px; }
+.ket-live { padding: 8px 18px; font-size: 12px; color: var(--redup); }
+.live tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live tbody th, .total-live tbody th { color: var(--teks); font-weight: 500; text-align: left; border-top: 1px solid var(--garis); }
+.live tbody th[colspan], .total-live tbody th[colspan] { padding-left: 18px; text-align: left; }
+.live .istirahat { background: rgb(60 68 85 / .07); }
+.live .tanpa { font-style: italic; color: var(--redup); }
+.total-live tbody th { font-size: 13px; padding: 7px 12px; }
+.live .grup > *, .total-live .grup > * { font-weight: 600; }
+.grup.a1 { background: #dde7f8; } .grup.a2 { background: #ebe1fb; } .grup.a3 { background: #f1e6da; } .grup.semua { background: #e0e3e8; }
+
 /* Managemen Case ID */
 .saring details { position: relative; }
 .saring details summary { list-style: none; line-height: 34px; padding: 0 28px 0 10px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -271,7 +294,7 @@ form button.utama:disabled { opacity: .6; cursor: default; }
 @keyframes busur { from { stroke-dasharray: 0 400; } }
 
 /* Layar kecil: sementara cukup supaya tetap bisa dibuka, versi HP dirapikan nanti */
-@media (max-width: 1180px) { .empat { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1180px) { .empat { grid-template-columns: 1fr 1fr; } .lima { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   body { display: block; }
   .samping { position: static; height: auto; margin: 12px; padding: 16px; }
@@ -290,6 +313,6 @@ form button.utama:disabled { opacity: .6; cursor: default; }
   main { padding: 16px; }
   .atas { flex-wrap: wrap; }
   .isian input, .isian select { font-size: 16px; }
-  .empat, .dua { grid-template-columns: minmax(0, 1fr); }
+  .empat, .dua, .lima { grid-template-columns: minmax(0, 1fr); }
   .berisi { overflow-x: auto; }
 }
